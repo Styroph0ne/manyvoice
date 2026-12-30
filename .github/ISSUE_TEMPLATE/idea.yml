@@ -1,0 +1,11 @@
+name: Suggest something
+description: An idea for making it better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What would you like to do that you can't do now?, description: "The need is more useful than the solution." }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: How might it work? }

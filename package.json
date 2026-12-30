@@ -1,0 +1,50 @@
+{
+  "name": "manyvoice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The social network that nobody owns. A friendly Nostr app and server.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://styroph0ne.github.io/manyvoice/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Styroph0ne/manyvoice.git"
+  },
+  "bugs": "https://github.com/Styroph0ne/manyvoice/issues",
+  "keywords": [
+    "nostr",
+    "social-network",
+    "decentralized",
+    "censorship-resistant",
+    "privacy"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server/src/main.ts",
+    "demo": "npm run build && node demo/run.ts",
+    "build": "vite build web",
+    "dev": "vite web",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-timeout=20000 --test-force-exit \"server/test/*.test.ts\" \"web/test/*.test.ts\"",
+    "admin": "node server/src/admin.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@noble/hashes": "^2.4.0",
+    "nostr-tools": "^2.27.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
+  }
+}

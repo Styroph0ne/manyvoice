@@ -1,0 +1,13 @@
+node_modules/
+web/dist/
+data/
+demo/data/
+manyvoice.config.json
+*.log
+.env*
+.DS_Store
+Thumbs.db
+
+# Private to whoever is working on it
+.claude/
+looks/

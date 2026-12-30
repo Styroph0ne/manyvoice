@@ -1,0 +1,18 @@
+name: Something is broken or confusing
+description: Tell us what went wrong. Short is fine.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never share your recovery words or secret key (nsec), here or anywhere.**"
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: "What you did, what you expected, and what you saw. A screenshot helps. Please hide other people's names." }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Your device and browser, placeholder: "Pixel 9, Chrome" }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: Where were you using it?, options: [The public app, A practice network on my computer, "My own or someone else's server", I'm not sure] }
