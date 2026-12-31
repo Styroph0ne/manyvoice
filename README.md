@@ -79,13 +79,13 @@ Then open http://localhost:4301. Nothing you do there leaves your computer.
 
 ## Early, and honest about it
 
-This is a young project. Posts, photos, clips, private messages and deletion have been tried on real public servers, but few people have used it day to day, and it hasn't been tested on many phones and browsers yet.
+This is a young project. Posts, photos, clips, private messages and deletion have been tried on real public servers, but nobody uses it day to day yet, and it hasn't been tested on many phones and browsers. You could be one of the first.
 
 **No outside security expert has checked it.** It also doesn't make you anonymous: servers can see your internet address. If being identified could put you in danger, read [Safety limits](docs/SAFETY.md) first.
 
 ## Run your own server
 
-One small program is the server, the photo store and the website. It runs on an old laptop.
+One small program is the server, the photo store and the website. You can start with a spare computer.
 
 ```sh
 npm install && npm run build && npm start
