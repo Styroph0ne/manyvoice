@@ -1,5 +1,5 @@
 import { decode, npubEncode } from 'nostr-tools/nip19';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CLIPS, COMMENT, isHex64, REPOSTS, type Filter, type NostrEvent } from '../../shared/protocol.ts';
 import { endangersChildren } from '../../shared/safety.ts';
 import { aboutPosts, activity, addFile, app, attempt, follows, inList, isHidden, LIST, list, needPost, net, notify, seeActivity, setFollow, setInList, setProfile, store, useApp, watchCounts } from './app-state.ts';
@@ -38,6 +38,7 @@ export function HomePage() {
   const [tab, setTab] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const liked = useLiked();
+  const waiting = useRef(0);
   const [since] = useState(() => Date.now() / 1000 - 5);
   const people = new Set([...follows(), app.me?.id]);
   const all: Filter = { kinds: [1, 20], limit: 80 };
@@ -47,7 +48,9 @@ export function HomePage() {
   useEffect(() => {
     if (!ready || !liked || picked.length >= 30) return; // slow servers are still answering, so it keeps filling up
     watchCounts(store.list(isPost).slice(0, 150).map((e) => e.id)); // the ranking needs to know who liked what
-    const timer = setTimeout(() => setPicked(fill(30 - picked.length, picked)), 700);
+    // Waits for a short pause in what's arriving, but not for long: on a slow connection there may be no pause.
+    waiting.current ||= Date.now();
+    const timer = setTimeout(() => { waiting.current = 0; setPicked(fill(30 - picked.length, picked)); }, Math.max(0, Math.min(700, waiting.current + 1500 - Date.now())));
     return () => clearTimeout(timer);
   }, [ready, liked, picked.length, store.posts.size]);
   const mine: Filter = { kinds: [1, 6, 16, 20, ...CLIPS], authors: [...people].filter((p): p is string => !!p) };

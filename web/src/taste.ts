@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { decrypt, encrypt } from 'nostr-tools/nip44';
 import { bytesToHex, hexToBytes } from 'nostr-tools/utils';
 import { CLIPS, isHex64, SHORT_CLIPS, tagValue, type NostrEvent } from '../../shared/protocol.ts';
@@ -108,30 +108,45 @@ export function reacted(e: NostrEvent, how: Reaction) {
   keep();
 }
 
-/** Finds posts people are liking right now. The newest posts alone are mostly automatic ones. */
-export async function gatherLiked() {
-  const liked = new Map<string, Set<string>>();
-  await net.query([{ kinds: [7], '#k': ['1'], limit: 500 }, { kinds: [7, 6], limit: 500 }], (e) => {
+/** Finds posts people are liking right now, because the newest posts alone are mostly automatic ones. Says how long the slowest answer took to arrive once it started. */
+async function gatherLiked(only: string[], count: number): Promise<number> {
+  const liked = new Map<string, Set<string>>(), began = new Map<string, number>();
+  let took = 0;
+  await net.query([{ kinds: [7], '#k': ['1'], limit: count / 2 }, { kinds: [7, 6], limit: count / 2 }], (e, url) => {
+    if (!began.has(url)) began.set(url, Date.now());
+    took = Math.max(took, Date.now() - began.get(url)!);
     const id = e.tags.findLast((t) => t[0] === 'e')?.[1];
     if (!isHex64(id) || e.content === '-') return;
     store.add(e);
     liked.set(id, (liked.get(id) ?? new Set()).add(e.pubkey));
-  }, { limit: 2500 });
-  const best = [...liked].filter(([id, people]) => people.size > 1 && !store.posts.has(id)).sort((a, b) => b[1].size - a[1].size).slice(0, 200).map(([id]) => id);
-  if (best.length) await net.query([{ ids: best }], (e) => { store.add(e); }, { limit: 2500 });
+  }, { limit: 6000, only });
+  const best = [...liked].filter(([id]) => !store.posts.has(id)).sort((a, b) => b[1].size - a[1].size).slice(0, count / 4).map(([id]) => id);
+  if (best.length) await net.query([{ ids: best }], (e) => { store.add(e); }, { limit: 4000, only });
+  return took;
 }
+/** Whether a small answer took long to arrive. Big extras are skipped then, because they'd hold up everything after them. */
+export const pace = { slow: false };
 
-/** Gathers liked posts once a server answers, and again as more connect, so a slow start doesn't leave the page empty. */
+/** Gathers liked posts as servers connect. It starts small, then asks one server after another, so a slow connection never has more than one answer to wait for. */
 export function useLiked(): boolean {
   const [done, setDone] = useState(false);
-  const [most, setMost] = useState(0);
   const on = net.on.length;
-  useEffect(() => { if (on > most) setMost(on); }, [on]);
+  const asked = useRef(new Set<string>()), asking = useRef(false);
   useEffect(() => {
-    if (!most) { const offline = setTimeout(() => setDone(true), 6000); return () => clearTimeout(offline); }
-    const timer = setTimeout(() => gatherLiked().finally(() => setDone(true)), 400); // a moment for several to connect at once
+    if (!on) { const offline = setTimeout(() => setDone(true), 6000); return () => clearTimeout(offline); }
+    const timer = setTimeout(async () => {
+      if (asking.current) return; // the one under way also gets to servers that connect meanwhile
+      asking.current = true;
+      const next = () => net.on.map((l) => l.url).filter((url) => !asked.current.has(url));
+      const enough = setTimeout(() => setDone(true), 2000); // the feed starts with what there is by now
+      if (!asked.current.size) pace.slow = await gatherLiked(next().slice(0, 2), 120) > 900;
+      for (let url = next()[0]; url; url = next()[0]) { asked.current.add(url); await gatherLiked([url], pace.slow ? 100 : 400); }
+      clearTimeout(enough);
+      setDone(true);
+      asking.current = false;
+    }, 400); // a moment for several to connect at once
     return () => clearTimeout(timer);
-  }, [most]);
+  }, [on]);
   return done;
 }
 

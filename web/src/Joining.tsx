@@ -8,7 +8,7 @@ import { botKind, isSpam } from './guard.ts';
 import { soundsAdult, warningOf } from './media.ts';
 import { useLive } from './Pages.tsx';
 import { onManyLists } from './rank.ts';
-import { fansOf, isClip, isPost, useLiked } from './taste.ts';
+import { pace, fansOf, isClip, isPost, useLiked } from './taste.ts';
 import { Avatar, Empty, Icon, Name, nameOf, Page, Tile, Waiting, type IconName, type Tone } from './ui.tsx';
 
 /** The first thing someone sees after making an account. */
@@ -66,8 +66,8 @@ async function sampleLists() {
   const lists = new Map<string, string[]>();
   const seeds = suggestions(new Set(), true).slice(0, 14).map((p) => p.id);
   if (seeds.length < MIN_LISTS) return;
-  // Lists can be long, so two servers are plenty.
-  await net.query([{ kinds: [3], authors: seeds }], (e) => { lists.set(e.pubkey, e.tags.slice(0, 1500).filter((x) => x[0] === 'p' && isHex64(x[1])).map((x) => x[1])); }, { limit: 10000, only: net.on.slice(0, 2).map((l) => l.url) });
+  // Lists can be long, so they're asked for a few at a time.
+  for (let n = 0; n < seeds.length; n += 4) await net.query([{ kinds: [3], authors: seeds.slice(n, n + 4) }], (e) => { lists.set(e.pubkey, e.tags.slice(0, 1500).filter((x) => x[0] === 'p' && isHex64(x[1])).map((x) => x[1])); }, { limit: 6000, only: net.on.slice(0, 2).map((l) => l.url) });
   listed = onManyLists([...lists.values()], MIN_LISTS);
   [...listed].sort((x, y) => y[1] - x[1]).slice(0, 60).forEach(([p]) => needPerson(p));
   store.touch();
@@ -97,14 +97,20 @@ function suggestions(skip: Set<string>, nameless = false) {
 export function PeoplePage() {
   useApp();
   useLiked();
-  const ready = useLive([{ kinds: [1, 20], limit: 120 }]);
+  const ready = useLive([{ kinds: [1, 20], limit: 40 }]);
   const online = net.on.length > 0;
   // Once someone is listed they stay where they are, so a row never moves away from under a finger.
   const rows = useRef<ReturnType<typeof suggestions>>([]);
   const settled = ready && online; // what others liked keeps arriving, and is added underneath
-  useEffect(() => { if (settled && !listed.size) sampleLists().catch(() => {}); }, [settled]);
+  useEffect(() => { // looks again until there are enough well-liked people to start from
+    if (!settled) return;
+    let busy = false;
+    const look = async () => { if (busy || listed.size || pace.slow) return; busy = true; try { await sampleLists(); } finally { busy = false; } };
+    const timers = [0, 3000, 7000, 12000, 20000].map((wait) => setTimeout(() => { look().catch(() => {}); }, wait));
+    return () => timers.forEach(clearTimeout);
+  }, [settled]);
   const [quiet, setQuiet] = useState(false);
-  useEffect(() => { if (!settled) return; const timer = setTimeout(() => setQuiet(true), 9000); return () => clearTimeout(timer); }, [settled]); // names arrive a little after posts
+  useEffect(() => { if (!settled) return; const timer = setTimeout(() => setQuiet(true), pace.slow ? 30000 : 15000); return () => clearTimeout(timer); }, [settled]); // names arrive a little after posts
   if (settled && rows.current.length < 30) {
     const skip = new Set([...rows.current.map((p) => p.id), ...follows(), app.me?.id ?? '']);
     rows.current = [...rows.current, ...suggestions(skip)].slice(0, 30);
@@ -112,7 +118,7 @@ export function PeoplePage() {
   const [busy, setBusy] = useState<string[]>([]);
   const mine = follows(), n = mine.length;
   const press = async (id: string, on: boolean) => { if (!app.me) { location.hash = '#/welcome'; return; } setBusy((b) => [...b, id]); await attempt(() => setFollow(id, on)); setBusy((b) => b.filter((x) => x !== id)); };
-  useEffect(() => { const authors = new Set(store.list(isPost).slice(0, 400).map((e) => e.pubkey)); authors.forEach(nameOf); }, [settled, Math.floor(store.posts.size / 100)]); // asks for profiles that are missing
+  useEffect(() => { const authors = new Set(store.list((e) => isPost(e) && fansOf(e.id).size > 0).slice(0, 400).map((e) => e.pubkey)); authors.forEach(nameOf); }, [settled, Math.floor(store.posts.size / 10)]); // asks for profiles that are missing
   return (
     <Page title="Find people" back action={<a className={n ? 'primary' : 'plain'} href="#/">{n ? 'Done' : 'Skip'}</a>}>
       <p className="quiet pad">People others here follow and enjoy. {n ? `You follow ${n}.` : 'Following a few fills your feed.'}</p>

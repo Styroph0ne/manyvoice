@@ -30,7 +30,7 @@ On most social networks, one company holds your account, your followers and the 
 
 ## What you get
 
-| | |
+| Part | What it does |
 | --- | --- |
 | **A home feed you control** | "For you" learns what you enjoy on your own device. You can see why each post was picked, steer it, or erase what it learned. |
 | **Clips** | Full-screen short videos you swipe through, with comments. |
